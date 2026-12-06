@@ -151,7 +151,7 @@ function render(){
  const masa=d.mula?fmtTime(d.mula)+(d.tamat?' – '+fmtTime(d.tamat):''):'';
  const st=[d.peserta&&`<div><strong>${esc(d.peserta)}</strong> <small>PESERTA</small></div>`,d.hadir&&`<div><strong>${esc(d.hadir)}%</strong> <small>KEHADIRAN</small></div>`,d.capai&&`<div><small>PENCAPAIAN:</small> <strong style="font-size:1em">${esc(d.capai)}</strong></div>`].filter(Boolean).join('');
  const n=imgs.length;
- const gal=n?`<div class="gal g${Math.min(Math.max(n,3),5)}">${imgs.map(s=>`<div><img src="${s}"></div>`).join('')}</div>`:`<div class="gal g3">${'<div></div>'.repeat(3)}</div>`;
+ const gal=n?`<div class="gal g${Math.min(Math.max(n,3),5)}">${imgs.map((s,i)=>`<div><img data-i="${i}" src="${s}"></div>`).join('')}</div>`:`<div class="gal g3">${'<div></div>'.repeat(3)}</div>`;
  const sg=[['Disediakan oleh',d.sedia],['Disemak oleh',d.semak],['Disahkan oleh',d.sah||cfg.sah]].filter((x,i)=>i<2||x[1]);
  pg.innerHTML=`<div class="hd">${cfg.logo?`<img src="${cfg.logo}">`:''}<div class="ht"><div class="tg">ONE PAGE REPORT</div><h1>${esc(d.tajuk||'Tajuk Program')}</h1><div class="sk">${esc(d.sekolah||cfg.sekolah||'Nama Sekolah')}</div></div></div>
  <div class="info"><div><b>TARIKH</b><span>${esc(fmtDate(d.tarikh))}</span></div><div><b>MASA</b><span>${esc(masa)}</span></div><div><b>TEMPAT</b><span>${esc(d.tempat)}</span></div><div><b>ANJURAN</b><span>${esc(d.anjuran)}</span></div><div><b>SASARAN</b><span>${esc(d.sasaran)}</span></div></div>
@@ -162,7 +162,11 @@ function render(){
  <div class="ft" style="--n:${sg.length}">${sg.map(([a,b])=>`<div><b>${a}:</b><span>${esc(b)||'&nbsp;'}</span></div>`).join('')}</div>${cfg.alamat?`<div class="addr">${esc(cfg.alamat)}</div>`:''}`;
  fit();
 }
-function fit(){const pg=$('#pg');let s=14;pg.style.fontSize=s+'px';while(pg.scrollHeight>pg.clientHeight+1&&s>5.5){s-=.25;pg.style.fontSize=s+'px'}scale()}
+function fit(){const pg=$('#pg');let s=14;pg.style.fontSize=s+'px';while(pg.scrollHeight>pg.clientHeight+1&&s>5.5){s-=.25;pg.style.fontSize=s+'px'}scale();cropAll()}
+const imgCache={};
+function getImg(s){return new Promise(r=>{if(imgCache[s])return r(imgCache[s]);const i=new Image();i.onload=()=>{imgCache[s]=i;r(i)};i.src=s})}
+/* Pangkas gambar (cover) tepat mengikut saiz kotak supaya tidak stretch dalam PDF/PNG */
+async function cropAll(){for(const el of [...document.querySelectorAll('#pg .gal img')]){const o=imgs[+el.dataset.i],c0=el.parentElement,w=c0.offsetWidth,h=c0.offsetHeight;if(!o||!w||!h)continue;const i=await getImg(o),k=Math.max(w/i.width,h/i.height),sw=w/k,sh=h/k,c=document.createElement('canvas');c.width=w*2;c.height=h*2;c.getContext('2d').drawImage(i,(i.width-sw)/2,(i.height-sh)/2,sw,sh,0,0,c.width,c.height);el.src=c.toDataURL('image/jpeg',.92)}}
 function scale(){const w=$('#pv').clientWidth||794,k=Math.min(1,w/794);$('#scaler').style.transform=`scale(${k})`;$('#frame').style.width=794*k+'px';$('#frame').style.height=1123*k+'px'}
 addEventListener('resize',scale);
 function tab(v){$('#main').className=v;$('#tf').classList.toggle('on',v=='f');$('#tv').classList.toggle('on',v=='v');setTimeout(scale,30)}
@@ -175,7 +179,7 @@ function shrink(f){return new Promise(r=>{const i=new Image,u=URL.createObjectUR
 function thumbs(){$('#thumbs').innerHTML=imgs.map((s,i)=>`<div><img src="${s}"><b onclick="imgs.splice(${i},1);thumbs();render()">×</b></div>`).join('')}
 
 /* ===== eksport ===== */
-async function snap(){const sc=$('#scaler'),o=sc.style.transform;sc.style.transform='none';await document.fonts.ready;
+async function snap(){const sc=$('#scaler'),o=sc.style.transform;sc.style.transform='none';await document.fonts.ready;await cropAll();
  const c=await html2canvas($('#pg'),{scale:2.5,useCORS:true,backgroundColor:'#fff'});sc.style.transform=o;return c}
 function chk(){if(imgs.length<3){toast('Sila masukkan sekurang-kurangnya 3 gambar');return false}return true}
 function mkPdf(c){const {jsPDF}=window.jspdf,p=new jsPDF('p','mm','a4');p.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,210,297);return p}
